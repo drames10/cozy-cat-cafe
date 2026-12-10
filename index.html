@@ -452,7 +452,7 @@
     }) {
       const [frameIdx, setFrameIdx] = useState(0);
 
-      const kittyWalk = char.id === "kitty" && ["walking","standing"].includes(animState);
+      const kittyWalk = char.id === "kitty" && ["walking","standing","happy","affectionate","waking","surprised"].includes(animState);
       if (kittyWalk) { sheetConfig = {cols:6,rows:1}; spriteSrc = KITTY_WALK_ART; isMissing = false; }
       const hasSheet = Boolean(sheetConfig && sheetConfig.cols > 1);
       const cols = hasSheet ? Math.max(1, sheetConfig.cols) : 1;
@@ -460,7 +460,7 @@
 
       useEffect(() => {
         if (!hasSheet) return;
-        if (animState === "standing") { setFrameIdx(2); return; }
+        if (char.id === "kitty" && animState !== "walking") { setFrameIdx(2); return; }
         const speedMs = animState === 'walking' ? 160 : animState === 'eating' ? 200 : 320;
         const timer = setInterval(() => {
           setFrameIdx((prev) => (prev + 1) % cols);
@@ -1072,7 +1072,7 @@
       useEffect(() => {
         const timers = [];
 
-        CHARACTERS.forEach((char) => {
+        CHARACTERS.filter(char => char.id !== "kitty").forEach((char) => {
           const scheduleNextMove = () => {
             const delayMs = 8000 + Math.floor(Math.random() * 7000);
             const timerId = setTimeout(() => {
@@ -1129,6 +1129,26 @@
         return () => timers.forEach((id) => clearTimeout(id));
       }, []);
 
+      // Dedicated Kitty patrol: stays near the visible center lounge.
+      useEffect(() => {
+        if (isRunning && ['focus','custom'].includes(timerMode)) return;
+        if (currentRoomCharId !== 'kitty') return;
+        let step = 0;
+        let stopTimer;
+        const spots = [46, 40, 45, 42];
+        const move = () => {
+          const left = spots[step++ % spots.length];
+          setPetStationState(prev => {
+            const cur = prev.kitty;
+            return {...prev, kitty:{...cur, left, top:72, zIndex:19, flipX:left < cur.left, animState:'walking'}};
+          });
+          stopTimer = setTimeout(() => setPetStationState(prev => prev.kitty.animState === 'walking' ? {...prev, kitty:{...prev.kitty,animState:'standing'}} : prev), 3000);
+        };
+        const first = setTimeout(move, 1200);
+        const repeat = setInterval(move, 6500);
+        return () => {clearTimeout(first); clearTimeout(stopTimer); clearInterval(repeat);};
+      }, [isRunning, timerMode, currentRoomCharId]);
+
       const scrollCafeTo = (section) => {
         if (!scrollerRef.current) return;
         const el = scrollerRef.current;
@@ -1161,6 +1181,9 @@
         ];
         const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
 
+        if (char.id === 'kitty' && !isRunning) {
+          setPetStationState(prev => ({...prev, kitty:{...prev.kitty, animState:'standing'}}));
+        }
         const tapAnim = isRunning && timerMode === 'focus' ? 'surprised' : 'affectionate';
         triggerCharacterAnim(char.id, tapAnim, 2400);
 
@@ -1782,7 +1805,8 @@
                     style={{
                       top: `${stateObj.top}%`,
                       left: `${stateObj.left}%`,
-                      zIndex: stateObj.zIndex
+                      zIndex: stateObj.zIndex,
+                      ...(char.id === "kitty" ? {transition: "left 3s linear, top 3s linear"} : {})
                     }}
                     onClick={(e) => handlePetTap(char, e)}
                     title={`Tap ${char.name} to pet (${stateObj.animState})`}
