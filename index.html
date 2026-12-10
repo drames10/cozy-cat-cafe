@@ -481,7 +481,7 @@
         affectionate: 'animate-pet-affectionate'
       };
 
-      const activeAnimClass = kittyWalk ? "" : char.id === 'kitty' && ['idle','sleeping','blinking'].includes(animState) ? 'kitty-breathe' : stateClassMap[animState] || 'animate-cozy-float';
+      const activeAnimClass = kittyWalk ? (animState === "walking" || animState === "standing" ? "" : stateClassMap[animState] || "") : char.id === 'kitty' && ['idle','sleeping','blinking'].includes(animState) ? 'kitty-breathe' : stateClassMap[animState] || 'animate-cozy-float';
 
       if (!spriteSrc || isMissing) {
         return (
@@ -873,6 +873,7 @@
       });
 
       const [petReactions, setPetReactions] = useState({});
+      const kittyReactionTimer = useRef(null);
 
       const [timerMode, setTimerMode] = useState('focus');
       const [focusDuration, setFocusDuration] = useState(25);
@@ -919,7 +920,9 @@
         }, 4200);
       }, []);
 
+      const animTokens = useRef({});
       const triggerCharacterAnim = useCallback((charId, nextState, durationMs = 2600) => {
+        const token = (animTokens.current[charId] || 0) + 1; animTokens.current[charId] = token;
         setPetStationState((prev) => {
           const cur = prev[charId] || { top: 70, left: 42, zIndex: 15, flipX: false, animState: 'idle', blinkClosed: false };
           return {
@@ -932,7 +935,7 @@
           setTimeout(() => {
             setPetStationState((prev) => {
               const cur = prev[charId];
-              if (!cur || cur.animState !== nextState) return prev;
+              if (animTokens.current[charId] !== token || !cur || cur.animState !== nextState) return prev;
               return {
                 ...prev,
                 [charId]: { ...cur, animState: isRunning && ['focus','custom'].includes(timerMode) ? 'sleeping' : charId === 'kitty' && (cur.left !== 42 || cur.top !== 72) ? 'standing' : 'idle' }
@@ -1068,7 +1071,7 @@
         }
       }, [isRunning, timerMode, currentRoomCharId, activeHangouts, unlockedIds, triggerCharacterAnim]);
 
-      useEffect(() => { const celebrate = () => triggerCharacterAnim('kitty','happy',2600); window.addEventListener('kitty-quest-celebrate',celebrate); return () => window.removeEventListener('kitty-quest-celebrate',celebrate); }, [triggerCharacterAnim]);
+      useEffect(() => { const celebrate = () => { triggerCharacterAnim('kitty','happy',2600); setPetReactions(p=>({...p,kitty:{quote:'You did it! I am so proud of you!',burstId:Date.now()}})); clearTimeout(kittyReactionTimer.current); kittyReactionTimer.current=setTimeout(()=>setPetReactions(p=>({...p,kitty:null})),2800); }; window.addEventListener('kitty-quest-celebrate',celebrate); return () => window.removeEventListener('kitty-quest-celebrate',celebrate); }, [triggerCharacterAnim]);
       useEffect(() => {
         const timers = [];
 
@@ -1140,6 +1143,7 @@
           const left = spots[step++ % spots.length];
           setPetStationState(prev => {
             const cur = prev.kitty;
+            if (!cur || !["idle","standing","walking"].includes(cur.animState)) return prev;
             return {...prev, kitty:{...cur, left, top:72, zIndex:19, flipX:left < cur.left, animState:'walking'}};
           });
           stopTimer = setTimeout(() => setPetStationState(prev => prev.kitty.animState === 'walking' ? {...prev, kitty:{...prev.kitty,animState:'standing'}} : prev), 3000);
@@ -1179,11 +1183,11 @@
           `Remember to sip some water & stay focused!`,
           `${char.name} believes in you 100%!`
         ];
-        const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+        const kittyQuotes = ["Prrrr… more cuddles, please!", "Mrrp! Bonjour, darling!", "You make my little heart happy!", "Purr purr… my favourite human!"];
+        const pool = char.id === "kitty" ? kittyQuotes : quotes;
+        const randomQuote = pool[Math.floor(Math.random() * pool.length)];
 
-        if (char.id === 'kitty' && !isRunning) {
-          setPetStationState(prev => ({...prev, kitty:{...prev.kitty, animState:'standing'}}));
-        }
+        if (char.id === 'kitty' && isRunning && ['focus','custom'].includes(timerMode)) { setPetReactions(p=>({...p,kitty:{quote:'Zzz… purr…',burstId:Date.now()}})); clearTimeout(kittyReactionTimer.current); kittyReactionTimer.current=setTimeout(()=>setPetReactions(p=>({...p,kitty:null})),2800); return; }
         const tapAnim = isRunning && timerMode === 'focus' ? 'surprised' : 'affectionate';
         triggerCharacterAnim(char.id, tapAnim, 2400);
 
@@ -1192,7 +1196,8 @@
           [char.id]: { quote: randomQuote, burstId: Date.now() }
         }));
 
-        setTimeout(() => {
+        if (char.id === "kitty") clearTimeout(kittyReactionTimer.current);
+        const reactionTimer = setTimeout(() => {
           setPetReactions((prev) => {
             if (!prev[char.id]) return prev;
             const copy = { ...prev };
@@ -1200,6 +1205,7 @@
             return copy;
           });
         }, 2800);
+        if (char.id === "kitty") kittyReactionTimer.current = reactionTimer;
       };
 
       useEffect(() => {
@@ -1805,10 +1811,12 @@
                     style={{
                       top: `${stateObj.top}%`,
                       left: `${stateObj.left}%`,
-                      zIndex: stateObj.zIndex,
+                      zIndex: reaction ? 44 : stateObj.zIndex,
                       ...(char.id === "kitty" ? {transition: "left 3s linear, top 3s linear"} : {})
                     }}
                     onClick={(e) => handlePetTap(char, e)}
+                    role="button" tabIndex={0} aria-label={`Pet ${char.name}`}
+                    onKeyDown={e=>{if(e.key === "Enter" || e.key === " "){e.preventDefault();handlePetTap(char,e);}}}
                     title={`Tap ${char.name} to pet (${stateObj.animState})`}
                     className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[4000ms] ease-in-out cursor-pointer group"
                   >
