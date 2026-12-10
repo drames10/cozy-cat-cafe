@@ -1012,7 +1012,7 @@
       useEffect(() => {
         if (scrollerRef.current) {
           const el = scrollerRef.current;
-          el.scrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+          el.scrollLeft = Math.max(0, el.scrollWidth * .72 - el.clientWidth * .64);
         }
       }, []);
 
@@ -1671,6 +1671,8 @@
       const displaySecs = String(secondsLeft % 60).padStart(2, '0');
 
       const navSections = [
+        { key: 'quest', iconName: 'CheckSquare', label: 'Quest Journal' },
+        { key: 'shop', iconName: 'Coffee', label: 'Café Shop' },
         { key: 'timer', iconName: 'Clock', label: 'Pomodoro Timer' },
         { key: 'todo', iconName: 'CheckSquare', label: 'To-Do List' },
         { key: 'ai', iconName: 'Sparkles', label: 'AI Planner & Mentor' },
@@ -1693,13 +1695,13 @@
             </button>
 
             {navOpen && (
-              <div className="w-56 rounded-3xl backdrop-blur-md bg-[#FAF6F0]/95 border-2 border-[#E2A8A8] shadow-xl p-2 space-y-1">
+              <div className="w-56 max-h-[75dvh] overflow-y-auto rounded-3xl backdrop-blur-md bg-[#FAF6F0]/95 border-2 border-[#E2A8A8] shadow-xl p-2 space-y-1">
                 {navSections.map((item) => (
                   <button
                     key={item.key}
                     onClick={() => {
-                      setActiveModal(item.key);
                       setNavOpen(false);
+                      if(item.key === "quest" || item.key === "shop") { document.getElementById(item.key === "quest" ? "quest-launch" : "cafe-open")?.click(); } else { setActiveModal(item.key); }
                     }}
                     className="w-full px-3 py-2 rounded-2xl hover:bg-[#E2A8A8]/25 flex items-center gap-2.5 text-xs font-bold text-[#4A3B32] transition cursor-pointer text-left"
                   >
@@ -1761,7 +1763,7 @@
 
           <div
             ref={scrollerRef}
-            className="w-screen h-screen overflow-x-auto overflow-y-hidden cafe-scroller relative flex items-center justify-start md:justify-center"
+            className={`w-screen h-screen overflow-y-hidden cafe-scroller relative flex items-center justify-start ${currentRoomCharId === "kitty" ? "overflow-x-hidden" : "overflow-x-auto"}`}
           >
             <div
               ref={stageRef}
@@ -1895,7 +1897,7 @@
             </div>
           </div>
 
-          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-[#4A3B32]/90 backdrop-blur-md border-2 border-[#C8A98E] shadow-xl">
+          <div className={`${currentRoomCharId === "kitty" ? "hidden" : "flex"} fixed bottom-4 left-1/2 -translate-x-1/2 z-30 items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-[#4A3B32]/90 backdrop-blur-md border-2 border-[#C8A98E] shadow-xl`}>
             <button
               onClick={() => scrollCafeTo('nook')}
               className="px-3 py-1.5 rounded-full bg-[#6B4F3B] hover:bg-[#826048] text-[#FAF6F0] border border-[#C8A98E]/60 text-[11px] sm:text-xs font-bold tracking-wide transition active:scale-95 cursor-pointer whitespace-nowrap"
@@ -2748,5 +2750,5 @@
 </style><script>document.getElementById('cafe-visitor')?.addEventListener('click',()=>document.getElementById('cafe-open')?.click());</script><style>
 .counter-kitty-face{position:relative;width:clamp(65px,11vh,105px);aspect-ratio:122/125;overflow:hidden;line-height:0}.counter-kitty-face img{width:100%;height:100%;display:block;object-fit:contain}.counter-kitty-eye{position:absolute;left:64%;top:49%;width:11%;height:12%;background:#f5e8d5;transform:rotate(-8deg)}
 #cafe-visitor{position:absolute!important;left:70%;right:auto!important;top:85%;bottom:auto!important;transform:translate(-50%,-100%);width:clamp(65px,12vh,110px);gap:2px;z-index:32;filter:none}#cafe-visitor img{height:clamp(95px,17vh,155px);width:100%;object-fit:contain;object-position:bottom;display:block}#cafe-visitor span{white-space:nowrap}#cafe-visitor.guest-arrive{animation:guest-ground-in .8s ease-out both}@keyframes guest-ground-in{from{opacity:0;transform:translate(-20%,-100%)}to{opacity:1;transform:translate(-50%,-100%)}}
-</style><script>(()=>{const visitor=document.getElementById('cafe-visitor');if(!visitor)return;function align(){const stage=document.querySelector('[data-cafe-stage="yes"]');if(stage){if(visitor.parentNode!==stage)stage.appendChild(visitor);visitor.style.visibility='visible'}else{visitor.style.visibility='hidden';if(visitor.parentNode!==document.body)document.body.appendChild(visitor)}}const observer=new MutationObserver(align);observer.observe(document.getElementById('root'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-cafe-stage']});align()})();</script></body>
+</style><script>(()=>{const visitor=document.getElementById('cafe-visitor');if(!visitor)return;function align(){const stage=document.querySelector('[data-cafe-stage="yes"]');if(stage){if(visitor.parentNode!==stage)stage.appendChild(visitor);visitor.style.visibility='visible'}else{visitor.style.visibility='hidden';if(visitor.parentNode!==document.body)document.body.appendChild(visitor)}}const observer=new MutationObserver(align);observer.observe(document.getElementById('root'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-cafe-stage']});align()})();</script><style>#quest-launch,#cafe-business{display:none!important}#cafe-visitor{left:69%!important;top:84%!important;width:clamp(65px,11vh,100px)!important}#cafe-visitor img{height:clamp(90px,15vh,140px)!important} .counter-kitty-face{border-radius:0 0 35% 35%;width:clamp(65px,10vh,95px)} </style></body>
 </html>
