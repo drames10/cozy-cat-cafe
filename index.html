@@ -358,8 +358,7 @@
         id: 'penguin',
         name: 'Baby Penguin',
         role: 'Night Owl Host',
-        cost: 0,
-        specialMilestone: 'Complete 1 Late-Night Study Session after 10 PM',
+        cost: 400,
         spriteFile: 'penguin.png',
         roomName: 'Starlit Igloo Observatory',
         roomFile: 'room-penguin.png',
@@ -797,6 +796,12 @@
         return saved !== null ? Number(saved) : 60;
       });
 
+      useEffect(() => {
+        const reward = e => setTreats(t => t + (Number(e.detail) || 0));
+        window.addEventListener('cafe-serving-reward', reward);
+        return () => window.removeEventListener('cafe-serving-reward', reward);
+      }, []);
+
       const [unlockedIds, setUnlockedIds] = useState(() => {
         const saved = localStorage.getItem('cafe_unlocked');
         return saved ? JSON.parse(saved) : ['kitty'];
@@ -1196,8 +1201,8 @@
         audioEngine.playWindChime();
 
         if (timerMode === 'focus' || timerMode === 'custom') {
-          const earnedTreats = Math.max(10, Math.round(focusDuration * 1.2));
-          setTreats((t) => t + earnedTreats);
+          const earnedCoins = focusDuration * 2;
+          window.dispatchEvent(new CustomEvent('cafe-study-reward', {detail: earnedCoins}));
 
           const newLog = {
             id: `log-${Date.now()}`,
@@ -1210,13 +1215,7 @@
           triggerCharacterAnim(currentRoomCharId, 'happy', 3200);
           activeHangouts.forEach((id) => triggerCharacterAnim(id, 'eating', 3000));
 
-          const currentHour = new Date().getHours();
-          if (currentHour >= 22 && !unlockedIds.includes('penguin')) {
-            setUnlockedIds((prev) => [...prev, 'penguin']);
-            showToast(`Focus complete! +${earnedTreats} Treats & Special Milestone: Baby Penguin unlocked!`);
-          } else {
-            showToast(`Focus block complete! Logged ${focusDuration}m & earned +${earnedTreats} Treat Coins!`);
-          }
+          showToast(`Focus complete! +${earnedCoins} Coins!`);
         } else {
           showToast('Break finished! Ready for your next cozy study session?');
         }
@@ -1324,13 +1323,9 @@
 
       const handleAdoptCharacter = (char) => {
         if (unlockedIds.includes(char.id)) return;
-        if (char.id === 'penguin') {
-          showToast('Baby Penguin unlocks automatically when you finish a study session after 10 PM (or use Settings shortcut)!');
-          return;
-        }
         if (treats < char.cost) {
           triggerCharacterAnim(currentRoomCharId, 'sad', 2200);
-          showToast(`Need ${char.cost - treats} more Treat Coins to adopt ${char.name}!`);
+          showToast(`Need ${char.cost - treats} more Treats to adopt ${char.name}!`);
           return;
         }
         setTreats((t) => t - char.cost);
@@ -1343,7 +1338,7 @@
         e.stopPropagation();
         if (treats < 5) {
           triggerCharacterAnim(char.id, 'sad', 2000);
-          showToast('Need at least 5 Treat Coins to share a pastry treat!');
+          showToast('Need at least 5 Treats to share a pastry treat!');
           return;
         }
         setTreats((t) => t - 5);
@@ -1392,9 +1387,8 @@
           prev.map((t) => {
             if (t.id === id) {
               if (!t.completed) {
-                setTreats((c) => c + 5);
                 triggerCharacterAnim(currentRoomCharId, 'happy', 2200);
-                showToast('Task completed! +5 Treat Coins');
+                showToast('Task completed!');
               }
               return { ...t, completed: !t.completed };
             }
@@ -1853,7 +1847,7 @@
                   }}
                   style={{ top: coords.top, left: coords.left }}
                   title={coords.label}
-                  className="absolute z-20 -translate-x-1/2 -translate-y-1/2 backdrop-blur-md bg-[#FAF6F0]/85 rounded-full p-2.5 sm:p-3 shadow-md hover:scale-110 transition cursor-pointer border border-[#E2A8A8]/80 group"
+                  className="absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full p-3 transition cursor-pointer group opacity-0 hover:opacity-100 focus:opacity-100 bg-[#FAF6F0]/70"
                 >
                   <LucideIcon
                     name={iconName}
@@ -1919,7 +1913,7 @@
                       </div>
                       <div>
                         <h2 className="text-xl font-bold">Parisian Brass Clock Pomodoro</h2>
-                        <p className="text-xs opacity-75">Complete focus blocks to log study hours & earn Treat Coins</p>
+                        <p className="text-xs opacity-75">Complete focus blocks to earn coins</p>
                       </div>
                     </div>
 
@@ -2023,7 +2017,7 @@
                       </div>
                       <div>
                         <h2 className="text-xl font-bold">Cafe Chalkboard Study Tasks</h2>
-                        <p className="text-xs opacity-75">Check off tasks to earn +5 Treat Coins each</p>
+                        <p className="text-xs opacity-75">Check off tasks to earn +5 Treats each</p>
                       </div>
                     </div>
 
@@ -2414,7 +2408,7 @@
                         <div>
                           <h2 className="text-xl font-bold">Cafe Friends Roster</h2>
                           <p className="text-xs opacity-75">
-                            Adopt companions with Treat Coins & invite them to roam between cafe stations
+                            Adopt companions with Treats & invite them to roam between cafe stations
                           </p>
                         </div>
                       </div>
@@ -2618,18 +2612,6 @@
 
                         <button
                           onClick={() => {
-                            setTreats((t) => t + 100);
-                            triggerCharacterAnim(currentRoomCharId, 'happy', 2200);
-                            showToast('+100 Test Treats added!');
-                          }}
-                          className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E2A8A8]/45 hover:bg-[#E2A8A8] flex items-center gap-1.5 transition cursor-pointer"
-                        >
-                          <LucideIcon name="Gift" className="w-3.5 h-3.5" />
-                          <span>+100 Test Treats</span>
-                        </button>
-
-                        <button
-                          onClick={() => {
                             const allIds = CHARACTERS.map((c) => c.id);
                             setUnlockedIds(allIds);
                             showToast('All 8 Cafe Friends & Study Rooms unlocked!');
@@ -2727,5 +2709,9 @@
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(<App />);
   </script>
-</body>
+<style>
+#cafe-business{position:fixed;z-index:45;bottom:64px;right:12px;font:600 13px system-ui;color:#4a3b32}#cafe-business button,#cafe-shop button{background:#f8eee0;border:1px solid #c8a98e;border-radius:14px;padding:9px 12px;color:#4a3b32;cursor:pointer}#cafe-shop{position:fixed;z-index:100;inset:12% 4% 12%;max-width:480px;margin:auto;background:#fff8ed;border:2px solid #d7a5a5;border-radius:24px;padding:18px;overflow:auto;color:#4a3b32;font:14px system-ui;box-shadow:0 10px 50px #38251b66}#cafe-shop h2{font-size:22px;margin:0 0 12px}#cafe-shop p{margin:10px 0}#cafe-shop button{margin:4px}#cafe-shop button:disabled{opacity:.45}#cafe-visitor{position:fixed;bottom:22%;right:6%;z-index:24;font-size:42px;filter:drop-shadow(0 3px 3px #49321d55);pointer-events:none}#cafe-decor{position:fixed;left:4%;bottom:25%;z-index:23;font-size:32px;pointer-events:none} .cafe-pet-action{animation:cafe-stretch .7s ease-in-out!important}@keyframes cafe-stretch{50%{transform:scale(1.13,.86) rotate(-5deg)}}
+</style><script>
+(()=>{const key='cafe_business_v2';let state;try{state=JSON.parse(localStorage.getItem(key))}catch(e){}state=Object.assign({coins:0,recipes:[],stock:{},owned:[],wear:'',fur:'',decor:[],order:null,served:0,team:[],made:[]},state||{});const save=()=>localStorage.setItem(key,JSON.stringify(state));const unlocked=n=>{try{return JSON.parse(localStorage.getItem('cafe_unlocked')||'["kitty"]').includes(n.toLowerCase())}catch(e){return false}};window.addEventListener('cafe-study-reward',e=>{state.coins+=Number(e.detail)||0;save();render()});const menu=[["Espresso", 12, "Puppy"], ["Latte", 15, "Puppy"], ["Cappuccino", 16, "Puppy"], ["Mocha", 18, "Puppy"], ["Croissant", 16, "Bunny"], ["Pain au chocolat", 19, "Bunny"], ["Cinnamon roll", 18, "Bunny"], ["Éclair", 22, "Bunny"], ["Macarons", 24, "Bunny"], ["Baguette", 12, "Piglet"], ["Brioche", 17, "Piglet"], ["Sourdough", 18, "Piglet"], ["Vanilla ice cream", 16, "Penguin"], ["Chocolate ice cream", 18, "Penguin"], ["Strawberry ice cream", 20, "Penguin"], ["Strawberry cake", 24, "Panda"], ["Cheesecake", 24, "Panda"], ["Tea", 10, "Otter"], ["Matcha latte", 18, "Otter"], ["Flowers", 18, "Squirrel"]];const recipes={"Espresso": [15, ["Coffee beans"]], "Latte": [25, ["Coffee beans", "Milk"]], "Cappuccino": [30, ["Coffee beans", "Milk"]], "Mocha": [35, ["Coffee beans", "Milk", "Chocolate"]], "Croissant": [35, ["Flour", "Butter"]], "Pain au chocolat": [40, ["Flour", "Butter", "Chocolate"]], "Cinnamon roll": [35, ["Flour", "Butter", "Sugar", "Cinnamon"]], "Éclair": [45, ["Flour", "Eggs", "Cream", "Chocolate"]], "Macarons": [50, ["Almond flour", "Eggs", "Sugar"]], "Baguette": [20, ["Flour", "Yeast"]], "Brioche": [30, ["Flour", "Yeast", "Butter", "Eggs"]], "Sourdough": [35, ["Flour", "Starter"]], "Vanilla ice cream": [30, ["Milk", "Cream", "Sugar", "Vanilla"]], "Chocolate ice cream": [35, ["Milk", "Cream", "Sugar", "Chocolate"]], "Strawberry ice cream": [40, ["Milk", "Cream", "Sugar", "Strawberries"]], "Strawberry cake": [60, ["Flour", "Eggs", "Cream", "Strawberries"]], "Cheesecake": [55, ["Cream cheese", "Sugar", "Eggs"]], "Tea": [20, ["Tea leaves"]], "Matcha latte": [45, ["Matcha", "Milk"]], "Flowers": [30, ["Flowers", "Ribbon"]], "Coffee": [15, ["Coffee beans"]], "Pastry": [35, ["Flour", "Butter"]], "Ice cream": [50, ["Milk", "Cream", "Sugar"]], "Dessert": [60, ["Flour", "Eggs", "Cream", "Strawberries"]]};const prices={"Coffee beans": 3, "Flour": 3, "Butter": 4, "Flowers": 4, "Ribbon": 2, "Tea leaves": 3, "Milk": 3, "Cream": 4, "Sugar": 2, "Eggs": 3, "Strawberries": 5, "Chocolate": 4, "Cinnamon": 2, "Almond flour": 5, "Yeast": 2, "Starter": 3, "Vanilla": 3, "Cream cheese": 5, "Matcha": 5};state.recipes=state.recipes||[];state.stock=state.stock||{};const canMake=n=>state.recipes.includes(n)&&recipes[n][1].every(x=>(state.stock[x]||0)>0);const guests=['🦊','🐻','🦔','🐨','🐭','🦝'];const goods=[['Pink bow','🎀',20,'wear'],['Beret','🧢',30,'wear'],['Golden coat','',35,'fur'],['Grey coat','',35,'fur'],['Flower vase','💐',25,'decor'],['Plant','🪴',30,'decor'],['Candle','🕯️',20,'decor']];let tab='orders';const el=(id)=>document.getElementById(id);function next(){if(!state.order){const available=menu.filter(m=>state.recipes.includes(m[0]));const pool=available.length?available:menu.filter(m=>m[0]==='Espresso');const m=pool[Math.floor(Math.random()*pool.length)];state.order={item:m[0],pay:m[1],helper:m[2],guest:guests[Math.floor(Math.random()*guests.length)]};save()}}if(state.order&&!menu.some(m=>m[0]===state.order.item))state.order=null;next();document.body.insertAdjacentHTML('beforeend','<div id="cafe-business"><button id="cafe-open"></button></div><div id="cafe-visitor"></div><div id="cafe-decor"></div><section id="cafe-shop" hidden></section>');function paint(){el('cafe-open').textContent='☕ Café · '+state.coins+' coins';el('cafe-visitor').textContent=state.order?.guest||'';el('cafe-decor').textContent=state.decor.join(' ');document.querySelectorAll('img[src*="kitty.png"]').forEach(i=>{i.style.filter=state.fur==='Golden coat'?'sepia(.65) saturate(1.5)':state.fur==='Grey coat'?'grayscale(1) brightness(.78)':'';let b=i.parentElement.querySelector('.cafe-wear');if(!b){b=document.createElement('span');b.className='cafe-wear';b.style.cssText='position:absolute;top:12%;left:52%;font-size:22px;pointer-events:none';i.parentElement.append(b)}b.textContent=state.wear})}function render(){paint();const o=state.order;el('cafe-shop').innerHTML='<button data-act="close" style="float:right">✕</button><h2>Café business</h2><p>🪙 '+state.coins+' coins · '+state.served+' customers served</p><button data-act="orders">Orders</button><button data-act="shop">Boutique</button><button data-act="team">Friends</button><button data-act="recipes">Recipes</button><button data-act="ingredients">Ingredients</button><hr>'+ (tab==='orders'?(o?'<h2>'+o.guest+' New customer</h2><p>Order: '+o.item+' · '+o.pay+' treats</p><p>Suggested helper: '+o.helper+'</p>'+menu.filter(m=>state.recipes.includes(m[0])||m[0]===o.item).map(m=>'<button data-act="make" data-value="'+m[0]+'" '+(!canMake(m[0])||state.made.includes(m[0])?'disabled':'')+'>Make '+m[0]+'</button>').join('')+'<p>Ready: '+(state.made.join(', ')||'Nothing yet')+'</p><button data-act="serve" '+(!state.made.includes(o.item)?'disabled':'')+'>Serve customer</button>':'<p>Waiting for the next visitor…</p><button data-act="next">Invite visitor</button>'):tab==='recipes'?Object.entries(recipes).map(([n,r])=>'<p>'+n+' · '+r[1].join(', ')+' <button data-act="recipe" data-value="'+n+'" '+(state.recipes.includes(n)||state.coins<r[0]?'disabled':'')+'>'+(state.recipes.includes(n)?'Owned':r[0]+' coins')+'</button></p>').join(''):tab==='ingredients'?Object.entries(prices).map(([n,p])=>'<p>'+n+' · In stock: '+(state.stock[n]||0)+' <button data-act="ingredient" data-value="'+n+'" '+(state.coins<p?'disabled':'')+'>Buy 1 · '+p+' coins</button></p>').join(''):tab==='shop'?goods.map((g,i)=>'<p>'+g[1]+' '+g[0]+' <button data-act="buy" data-value="'+i+'" '+(!state.owned.includes(i)&&state.coins<g[2]?'disabled':'')+'>'+(state.owned.includes(i)?'Use':g[2]+' coins')+'</button></p>').join(''):'<p>Unlock friends with treats in Cafe Friends first. Each matching specialist adds 3 treats to an order.</p>'+['Puppy','Bunny','Hamster','Piglet','Otter','Squirrel','Panda','Penguin'].map(n=>'<button data-act="friend" data-value="'+n+'" '+(!unlocked(n)?'disabled':'')+'>'+(!unlocked(n)?'🔒 ':state.team.includes(n)?'✓ ':'')+n+'</button>').join(''));}el('cafe-open').onclick=()=>{el('cafe-shop').hidden=false;render()};el('cafe-shop').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act,v=b.dataset.value;if(a==='close'){el('cafe-shop').hidden=true;return}if(['orders','shop','team','recipes','ingredients'].includes(a))tab=a;if(a==='recipe'&&recipes[v]&&!state.recipes.includes(v)&&state.coins>=recipes[v][0]){state.coins-=recipes[v][0];state.recipes.push(v)}if(a==='ingredient'&&prices[v]&&state.coins>=prices[v]){state.coins-=prices[v];state.stock[v]=(state.stock[v]||0)+1}if(a==='make'&&!state.made.includes(v)&&canMake(v)){recipes[v][1].forEach(x=>state.stock[x]--);state.made.push(v)};if(a==='serve'&&state.order&&state.made.includes(state.order.item)){window.dispatchEvent(new CustomEvent('cafe-serving-reward',{detail:state.order.pay+(state.team.includes(state.order.helper)&&unlocked(state.order.helper)?3:0)}));state.made=state.made.filter(x=>x!==state.order.item);state.served++;state.order=null;setTimeout(()=>{next();render()},5000)}if(a==='next')next();if(a==='friend'&&unlocked(v))state.team=state.team.includes(v)?state.team.filter(x=>x!==v):[...state.team,v];if(a==='buy'){const i=Number(v),g=goods[i];if(!state.owned.includes(i)){if(state.coins<g[2])return;state.coins-=g[2];state.owned.push(i)}if(g[3]==='wear')state.wear=g[1];if(g[3]==='fur')state.fur=g[0];if(g[3]==='decor'&&!state.decor.includes(g[1]))state.decor.push(g[1])}save();render()};document.addEventListener('click',e=>{const i=e.target.closest('img[src*="kitty.png"]');if(i){i.classList.remove('cafe-pet-action');void i.offsetWidth;i.classList.add('cafe-pet-action');setTimeout(()=>i.classList.remove('cafe-pet-action'),750)}});setInterval(paint,1500);paint()})();
+</script></body>
 </html>
