@@ -452,7 +452,7 @@
     }) {
       const [frameIdx, setFrameIdx] = useState(0);
 
-      const kittyWalk = char.id === "kitty" && ["walking","standing","happy","affectionate","waking","surprised"].includes(animState);
+      const kittyWalk = char.id === "kitty";
       if (kittyWalk) { sheetConfig = {cols:6,rows:1}; spriteSrc = KITTY_WALK_ART; isMissing = false; }
       const hasSheet = Boolean(sheetConfig && sheetConfig.cols > 1);
       const cols = hasSheet ? Math.max(1, sheetConfig.cols) : 1;
@@ -495,25 +495,30 @@
       if (hasSheet) {
         const rowMap = sheetConfig.stateRows || {};
         const targetRow = typeof rowMap[animState] === 'number' ? rowMap[animState] % rows : 0;
-        const bgPosX = cols > 1 ? (frameIdx / (cols - 1)) * 100 : 0;
+        const bgPosX = cols > 1 ? ((kittyWalk ? 2 : frameIdx) / (cols - 1)) * 100 : 0;
         const bgPosY = rows > 1 ? (targetRow / (rows - 1)) * 100 : 0;
 
         return (
           <div
             style={{ animationDelay: `${index * 0.55}s` }}
-            className={`relative w-36 h-36 sm:w-44 sm:h-44 ${activeAnimClass}`}
+            className={`relative ${kittyWalk ? "w-24 h-24 sm:w-32 sm:h-32" : "w-36 h-36 sm:w-44 sm:h-44"} ${kittyWalk ? "" : activeAnimClass}`}
           >
             <div
               style={{
                 backgroundImage: `url("${spriteSrc}")`,
                 backgroundSize: `${cols * 100}% ${rows * 100}%`,
                 backgroundPosition: `${bgPosX}% ${bgPosY}%`,
-                backgroundRepeat: 'no-repeat'
+                backgroundRepeat: 'no-repeat',
+                ...(kittyWalk ? {clipPath:"inset(0 0 24% 0)"} : {})
               }}
-              className={`w-full h-full transition-transform duration-500 ${
+              className={`relative w-full h-full transition-transform duration-500 ${
                 flipX ? 'scale-x-[-1]' : 'scale-x-100'
               }`}
-            />
+            >
+              {kittyWalk && (blinkClosed || ['sleeping','happy','affectionate','blinking'].includes(animState)) && (
+                <span aria-hidden="true" style={{position:'absolute',left:'79.5%',top:'31.5%',width:'6.5%',height:'6.5%',background:'#f4e9d8',borderRadius:'50%',borderBottom:'1.5px solid #705344',transform:animState==='sleeping'?'rotate(8deg)':'rotate(-12deg)'}} />
+              )}
+            </div>
           </div>
         );
       }
@@ -1000,7 +1005,7 @@
       useEffect(() => {
         if (scrollerRef.current) {
           const el = scrollerRef.current;
-          el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2);
+          el.scrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
         }
       }, []);
 
@@ -1132,26 +1137,15 @@
         return () => timers.forEach((id) => clearTimeout(id));
       }, []);
 
-      // Dedicated Kitty patrol: stays near the visible center lounge.
+      // Kitty stays at her counter; expressions never move her across the room.
       useEffect(() => {
-        if (isRunning && ['focus','custom'].includes(timerMode)) return;
-        if (currentRoomCharId !== 'kitty') return;
-        let step = 0;
-        let stopTimer;
-        const spots = [46, 40, 45, 42];
-        const move = () => {
-          const left = spots[step++ % spots.length];
-          setPetStationState(prev => {
-            const cur = prev.kitty;
-            if (!cur || !["idle","standing","walking"].includes(cur.animState)) return prev;
-            return {...prev, kitty:{...cur, left, top:62, zIndex:19, flipX:left < cur.left, animState:'walking'}};
-          });
-          stopTimer = setTimeout(() => setPetStationState(prev => prev.kitty.animState === 'walking' ? {...prev, kitty:{...prev.kitty,animState:'standing'}} : prev), 3000);
-        };
-        const first = setTimeout(move, 1200);
-        const repeat = setInterval(move, 6500);
-        return () => {clearTimeout(first); clearTimeout(stopTimer); clearInterval(repeat);};
-      }, [isRunning, timerMode, currentRoomCharId]);
+        let reset;
+        const tick = setInterval(() => {
+          setPetStationState(prev => prev.kitty.animState === 'sleeping' ? prev : {...prev, kitty:{...prev.kitty, blinkClosed:true}});
+          reset = setTimeout(() => setPetStationState(prev => ({...prev, kitty:{...prev.kitty,blinkClosed:false}})), 240);
+        }, 4200);
+        return () => {clearInterval(tick);clearTimeout(reset);};
+      }, []);
 
       const scrollCafeTo = (section) => {
         if (!scrollerRef.current) return;
@@ -1809,10 +1803,10 @@
                   <div
                     key={char.id}
                     style={{
-                      top: `${char.id === "kitty" ? Math.min(stateObj.top, 67) : stateObj.top}%`,
-                      left: `${stateObj.left}%`,
+                      top: `${char.id === "kitty" && currentRoomCharId === "kitty" ? 48 : stateObj.top}%`,
+                      left: `${char.id === "kitty" && currentRoomCharId === "kitty" ? 79 : stateObj.left}%`,
                       zIndex: reaction ? 44 : stateObj.zIndex,
-                      ...(char.id === "kitty" ? {transition: "left 3s linear, top 3s linear"} : {})
+                      ...(char.id === "kitty" && currentRoomCharId === "kitty" ? {transition: "none"} : {})
                     }}
                     onClick={(e) => handlePetTap(char, e)}
                     role="button" tabIndex={0} aria-label={`Pet ${char.name}`}
@@ -1842,12 +1836,12 @@
                       isMissing={Boolean(missingSprites[char.id])}
                       animState={stateObj.animState}
                       sheetConfig={char.id === 'kitty' ? null : spriteSheetConfigs[char.id]}
-                      flipX={stateObj.flipX}
+                      flipX={char.id === "kitty" && currentRoomCharId === "kitty" ? true : stateObj.flipX}
                       blinkClosed={stateObj.blinkClosed}
                       index={index}
                     />
 
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 -mt-2 flex items-center justify-center gap-1.5">
+                    <div className={char.id === "kitty" ? "hidden" : "opacity-0 group-hover:opacity-100 transition-opacity duration-200 -mt-2 flex items-center justify-center gap-1.5"}>
                       <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6F0]/95 border border-[#E2A8A8] text-[10px] font-bold text-[#4A3B32] shadow-2xs whitespace-nowrap">
                         {char.name} • {stateObj.animState}
                       </span>
